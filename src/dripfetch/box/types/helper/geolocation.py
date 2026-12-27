@@ -99,10 +99,34 @@ def _ipinfo(timeout):
     return latitude, longitude, place(data.get("city", ""), data.get("country", ""))
 
 
+def _ip2location(timeout):
+    data = get_json("https://api.ip2location.io/", timeout, _IP_HEADERS)
+
+    error = data.get("error")
+    if isinstance(error, dict):
+        raise ValueError(error.get("error_message", "ip2location.io lookup failed"))
+
+    latitude = data.get("latitude")
+    longitude = data.get("longitude")
+
+    if latitude is None or longitude is None:
+        raise ValueError("ip2location.io returned no coordinates")
+
+    # IP2Location answers "-" for fields it has no data for.
+    city = data.get("city_name", "")
+    if city == "-":
+        city = ""
+    country_code = data.get("country_code", "")
+    if country_code == "-":
+        country_code = ""
+
+    return latitude, longitude, place(city, country_code)
+
+
 def geolocate_by_ip(timeout):
     last_error = None
 
-    for provider in (_ipapi_co, _ipwhois, _ipinfo):
+    for provider in (_ipapi_co, _ipwhois, _ipinfo, _ip2location):
         try:
             return provider(timeout)
         except Exception as exc:  # noqa: BLE001
